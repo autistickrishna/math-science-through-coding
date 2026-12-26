@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2×2 Matrix Grid Warp — Math &amp; Science Lab</title>
+  <style>
+    :root {
+      --bg: #f2f3f7; --card: rgba(255,255,255,0.88); --subtle: #eef0f5;
+      --text: #1d1d1f; --muted: #6e6e73; --hairline: rgba(29,29,31,0.09);
+      --blue: #007aff; --indigo: #5856d6; --green: #34c759; --orange: #ff9500; --pink: #ff2d55;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); padding: 14px; }
+    .lab { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1fr 270px; gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid rgba(255,255,255,0.95);
+      border-radius: 18px; padding: 14px;
+      box-shadow: 0 8px 24px rgba(29,29,31,0.06), inset 0 0 0 0.5px var(--hairline);
+    }
+    canvas { width: 100%; height: 400px; display: block; border-radius: 13px; background: #fff; cursor: grab; touch-action: none; border: 1px solid var(--hairline); }
+    canvas:active { cursor: grabbing; }
+    h2 { margin: 0 0 2px; font-size: 16px; letter-spacing: -0.02em; }
+    .sub { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat { background: var(--subtle); border-radius: 12px; padding: 9px 10px; }
+    .stat label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .stat strong { font-size: 18px; font-family: var(--mono); letter-spacing: -0.02em; }
+    .matrix-box { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .matrix-cell { background: #fff; border: 1px solid var(--hairline); border-radius: 10px; padding: 6px 8px; }
+    .matrix-cell label { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .matrix-cell input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--indigo); }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      border: 1px solid var(--hairline); background: #fff; color: var(--text);
+      padding: 6px 10px; border-radius: 999px; font-family: var(--font);
+      font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--subtle); }
+    button.warn { background: rgba(255,45,85,0.11); color: var(--pink); border-color: transparent; }
+    button.primary { background: var(--blue); color: #fff; border-color: transparent; }
+    .badge {
+      display: inline-block; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 650; margin-top: 8px;
+    }
+    .badge.ok { background: rgba(52,199,89,0.13); color: #1b8a39; }
+    .badge.flip { background: rgba(255,149,0,0.14); color: #b86600; }
+    .badge.singular { background: rgba(255,45,85,0.13); color: var(--pink); }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    @media (max-width: 720px) { .lab { grid-template-columns: 1fr; } canvas { height: 320px; } }
+  </style>
+</head>
+<body>
+  <div class="lab">
+    <div class="card">
+      <h2>2×2 Matrix Grid Warp</h2>
+      <p class="sub">Drag the tip of <strong>î</strong> (blue) or <strong>ĵ</strong> (green) directly on the grid.</p>
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="card">
+      <div class="stat-row">
+        <div class="stat"><label>det(A)</label><strong id="det-val">1.00</strong></div>
+        <div class="stat"><label>Area Scale</label><strong id="area-val">1.00×</strong></div>
+      </div>
+      <div class="matrix-box">
+        <div class="matrix-cell"><label>a (î.x)<span id="va">1.0</span></label><input id="a" type="range" min="-2.5" max="2.5" step="0.1" value="1" /></div>
+        <div class="matrix-cell"><label>b (ĵ.x)<span id="vb">0.0</span></label><input id="b" type="range" min="-2.5" max="2.5" step="0.1" value="0" /></div>
+        <div class="matrix-cell"><label>c (î.y)<span id="vc">0.0</span></label><input id="c" type="range" min="-2.5" max="2.5" step="0.1" value="0" /></div>
+        <div class="matrix-cell"><label>d (ĵ.y)<span id="vd">1.0</span></label><input id="d" type="range" min="-2.5" max="2.5" step="0.1" value="1" /></div>
+      </div>
+      <div class="presets">
+        <button class="primary" onclick="setMatrix(1,0,0,1)">Reset (I)</button>
+        <button onclick="setMatrix(1,0.8,0,1)">Shear</button>
+        <button onclick="setMatrix(0.7,-0.7,0.7,0.7)">Rotate 45°</button>
+        <button onclick="setMatrix(-1,0,0,1)">Flip X</button>
+        <button class="warn" onclick="setMatrix(1,2,0.5,1)">det = 0 Collapse</button>
+      </div>
+      <div id="status-badge" class="badge ok">Invertible · Orientation preserved</div>
+      <p class="hint"><strong>Invariant to test:</strong> Parallel lines stay parallel, and the origin (0,0) never moves. Watch the unit square collapse to a 1D line when <code>det(A) = 0</code>.</p>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ISOLATED MATH KERNEL — Edit / own this function directly
+    // =========================================================================
+    function coreMath(point, matrix) {
+      // Static framing: Input (point) -> Transformation (matrix) -> Output + Invariant (det)
+      const { x, y } = point;
+      const { a, b, c, d } = matrix;
+      return {
+        x: a * x + b * y,
+        y: c * x + d * y,
+        det: a * d - b * c,
+      };
+    }
+
+    // =========================================================================
+    // SCAFFOLDING — Retina canvas rendering, drag controls & presets
+    // =========================================================================
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const sliders = { a: document.getElementById("a"), b: document.getElementById("b"), c: document.getElementById("c"), d: document.getElementById("d") };
+    const SCALE = 58;
+    let dragging = null;
+
+    function getMatrix() {
+      return { a: +sliders.a.value, b: +sliders.b.value, c: +sliders.c.value, d: +sliders.d.value };
+    }
+    function setMatrix(a, b, c, d) {
+      sliders.a.value = a; sliders.b.value = b; sliders.c.value = c; sliders.d.value = d;
+      draw();
+    }
+    function resize() {
+      const r = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+    function toScreen(x, y, w, h) { return { sx: w / 2 + x * SCALE, sy: h / 2 - y * SCALE }; }
+    function toWorld(sx, sy, w, h) { return { x: (sx - w / 2) / SCALE, y: (h / 2 - sy) / SCALE }; }
+
+    function drawArrow(x, y, color, label, w, h) {
+      const o = toScreen(0, 0, w, h), t = toScreen(x, y, w, h);
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(o.sx, o.sy); ctx.lineTo(t.sx, t.sy); ctx.stroke();
+      ctx.beginPath(); ctx.arc(t.sx, t.sy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = "700 12px -apple-system, sans-serif";
+      ctx.fillStyle = color;
+      ctx.fillText(label, t.sx + 10, t.sy - 6);
+    }
+
+    function draw() {
+      const r = canvas.getBoundingClientRect();
+      const w = r.width, h = r.height;
+      if (!w || !h) return;
+      const m = getMatrix();
+      const det = coreMath({ x: 0, y: 0 }, m).det;
+
+      document.getElementById("va").textContent = m.a.toFixed(1);
+      document.getElementById("vb").textContent = m.b.toFixed(1);
+      document.getElementById("vc").textContent = m.c.toFixed(1);
+      document.getElementById("vd").textContent = m.d.toFixed(1);
+      document.getElementById("det-val").textContent = det.toFixed(2);
+      document.getElementById("area-val").textContent = Math.abs(det).toFixed(2) + "×";
+
+      const badge = document.getElementById("status-badge");
+      if (Math.abs(det) < 0.05) { badge.className = "badge singular"; badge.textContent = "Singular · Space collapsed (det ≈ 0)"; }
+      else if (det < 0) { badge.className = "badge flip"; badge.textContent = "Invertible · Orientation flipped"; }
+      else { badge.className = "badge ok"; badge.textContent = "Invertible · Orientation preserved"; }
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle original reference grid
+      ctx.strokeStyle = "rgba(29,29,31,0.06)"; ctx.lineWidth = 1;
+      for (let i = -8; i <= 8; i++) {
+        const a = toScreen(i, -8, w, h), b = toScreen(i, 8, w, h);
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+        const c = toScreen(-8, i, w, h), d = toScreen(8, i, w, h);
+        ctx.beginPath(); ctx.moveTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.stroke();
+      }
+
+      // Transformed grid via coreMath
+      ctx.strokeStyle = "rgba(88,86,214,0.22)"; ctx.lineWidth = 1.25;
+      for (let i = -6; i <= 6; i++) {
+        const p1 = coreMath({ x: i, y: -6 }, m), p2 = coreMath({ x: i, y: 6 }, m);
+        const s1 = toScreen(p1.x, p1.y, w, h), s2 = toScreen(p2.x, p2.y, w, h);
+        ctx.beginPath(); ctx.moveTo(s1.sx, s1.sy); ctx.lineTo(s2.sx, s2.sy); ctx.stroke();
+        const q1 = coreMath({ x: -6, y: i }, m), q2 = coreMath({ x: 6, y: i }, m);
+        const t1 = toScreen(q1.x, q1.y, w, h), t2 = toScreen(q2.x, q2.y, w, h);
+        ctx.beginPath(); ctx.moveTo(t1.sx, t1.sy); ctx.lineTo(t2.sx, t2.sy); ctx.stroke();
+      }
+
+      // Warped unit square
+      const corners = [{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}].map(p => {
+        const tp = coreMath(p, m); return toScreen(tp.x, tp.y, w, h);
+      });
+      ctx.fillStyle = Math.abs(det) < 0.05 ? "rgba(255,45,85,0.18)" : det < 0 ? "rgba(255,149,0,0.18)" : "rgba(0,122,255,0.14)";
+      ctx.strokeStyle = Math.abs(det) < 0.05 ? "#ff2d55" : det < 0 ? "#ff9500" : "#007aff";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(corners[0].sx, corners[0].sy);
+      corners.slice(1).forEach(pt => ctx.lineTo(pt.sx, pt.sy));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Basis vectors
+      drawArrow(m.a, m.c, "#007aff", "î", w, h);
+      drawArrow(m.b, m.d, "#34c759", "ĵ", w, h);
+    }
+
+    function pointerPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { sx: e.clientX - r.left, sy: e.clientY - r.top, w: r.width, h: r.height };
+    }
+    canvas.addEventListener("pointerdown", e => {
+      const { sx, sy, w, h } = pointerPos(e);
+      const m = getMatrix();
+      const si = toScreen(m.a, m.c, w, h), sj = toScreen(m.b, m.d, w, h);
+      if (Math.hypot(sx - si.sx, sy - si.sy) < 18) dragging = "i";
+      else if (Math.hypot(sx - sj.sx, sy - sj.sy) < 18) dragging = "j";
+      if (dragging) canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      const { sx, sy, w, h } = pointerPos(e);
+      const pt = toWorld(sx, sy, w, h);
+      const snap = v => Math.max(-2.5, Math.min(2.5, Math.round(v * 10) / 10));
+      if (dragging === "i") { sliders.a.value = snap(pt.x); sliders.c.value = snap(pt.y); }
+      else { sliders.b.value = snap(pt.x); sliders.d.value = snap(pt.y); }
+      draw();
+    });
+    canvas.addEventListener("pointerup", () => { dragging = null; });
+    Object.values(sliders).forEach(el => el.addEventListener("input", draw));
+    window.addEventListener("resize", resize);
+    resize();
+  </script>
+</body>
+</html>

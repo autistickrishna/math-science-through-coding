@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discrete vs. Continuous Growth — Math &amp; Science Lab</title>
+  <style>
+    :root {
+      --bg: #f2f3f7; --card: rgba(255,255,255,0.88); --subtle: #eef0f5;
+      --text: #1d1d1f; --muted: #6e6e73; --hairline: rgba(29,29,31,0.09);
+      --blue: #007aff; --green: #34c759; --orange: #ff9500;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); padding: 14px; }
+    .lab { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1fr 270px; gap: 12px; }
+    .card { background: var(--card); border: 1px solid rgba(255,255,255,0.95); border-radius: 18px; padding: 14px; box-shadow: 0 8px 24px rgba(29,29,31,0.06), inset 0 0 0 0.5px var(--hairline); }
+    canvas { width: 100%; height: 390px; display: block; border-radius: 13px; background: #fff; border: 1px solid var(--hairline); }
+    h2 { margin: 0 0 2px; font-size: 16px; }
+    .sub { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat { background: var(--subtle); border-radius: 12px; padding: 9px 10px; }
+    .stat label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .stat strong { font-size: 17px; font-family: var(--mono); }
+    .ctrl { background: var(--subtle); border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 650; color: var(--muted); }
+    .ctrl input[type=range] { width: 100%; margin-top: 4px; accent-color: var(--green); }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button { border: 1px solid var(--hairline); background: #fff; color: var(--text); padding: 6px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    button.primary { background: var(--green); color: #fff; border-color: transparent; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+    @media (max-width: 720px) { .lab { grid-template-columns: 1fr; } canvas { height: 300px; } }
+  </style>
+</head>
+<body>
+  <div class="lab">
+    <div class="card">
+      <h2>Discrete vs. Continuous Growth</h2>
+      <p class="sub">Slide <strong>n</strong> from yearly (1) up to near-continuous (365) and watch <code>(1 + r/n)^(nt)</code> hug <code>e^(rt)</code>.</p>
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="card">
+      <div class="stat-row">
+        <div class="stat"><label>Discrete (t=1)</label><strong id="v-disc" style="color:#007aff">2.0000</strong></div>
+        <div class="stat"><label>e^r (Limit)</label><strong id="v-cont" style="color:#34c759">2.7183</strong></div>
+      </div>
+      <div class="stat" style="margin-bottom:10px;"><label>Gap |e^r − discrete|</label><strong id="v-gap" style="color:#ff9500">0.7183</strong></div>
+      <div class="ctrl"><label>Compounds / year (n) <span id="vn">1</span></label><input id="n" type="range" min="1" max="365" step="1" value="1" /></div>
+      <div class="ctrl"><label>Rate r <span id="vr">1.00</span></label><input id="r" type="range" min="0.1" max="1.5" step="0.05" value="1.0" /></div>
+      <div class="btns">
+        <button onclick="setN(1)">Yearly (1)</button>
+        <button onclick="setN(4)">Quarterly (4)</button>
+        <button onclick="setN(12)">Monthly (12)</button>
+        <button class="primary" onclick="setN(365)">Daily (365)</button>
+      </div>
+      <p class="hint"><strong>Insight:</strong> Slicing time infinitely fine does <em>not</em> blow up to infinity — it converges cleanly to <strong>e ≈ 2.71828</strong> when <code>r = 1</code>.</p>
+    </div>
+  </div>
+  <script>
+    // =========================================================================
+    // ISOLATED MATH KERNEL — Edit / own this function directly
+    // =========================================================================
+    function coreMath(t, params) {
+      const { r, n } = params;
+      const discrete = Math.pow(1 + r / n, Math.floor(n * t));
+      const continuous = Math.exp(r * t);
+      return { discrete, continuous };
+    }
+
+    // =========================================================================
+    // SCAFFOLDING — Curve plotting, sliders & live gap readout
+    // =========================================================================
+    const canvas = document.getElementById("canvas"), ctx = canvas.getContext("2d");
+    const nEl = document.getElementById("n"), rEl = document.getElementById("r");
+    function setN(v) { nEl.value = v; draw(); }
+    function resize() {
+      const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+    }
+    function draw() {
+      const rect = canvas.getBoundingClientRect(), w = rect.width, h = rect.height;
+      if (!w || !h) return;
+      const n = +nEl.value, r = +rEl.value;
+      document.getElementById("vn").textContent = n;
+      document.getElementById("vr").textContent = r.toFixed(2);
+      const end = coreMath(1, { r, n });
+      document.getElementById("v-disc").textContent = end.discrete.toFixed(4);
+      document.getElementById("v-cont").textContent = end.continuous.toFixed(4);
+      document.getElementById("v-gap").textContent = Math.abs(end.continuous - end.discrete).toFixed(4);
+
+      ctx.clearRect(0, 0, w, h);
+      const pad = 34, maxY = Math.max(2.2, Math.exp(r) * 1.1);
+      const px = t => pad + t * (w - pad * 1.6);
+      const py = y => h - pad - ((y - 0.8) / (maxY - 0.8)) * (h - pad * 1.8);
+
+      ctx.strokeStyle = "rgba(29,29,31,0.08)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, h - pad); ctx.lineTo(w - pad * 0.6, h - pad); ctx.stroke();
+
+      // Continuous curve
+      ctx.strokeStyle = "#34c759"; ctx.lineWidth = 3; ctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const t = i / 200, y = coreMath(t, { r, n }).continuous;
+        if (i === 0) ctx.moveTo(px(t), py(y)); else ctx.lineTo(px(t), py(y));
+      }
+      ctx.stroke();
+
+      // Discrete step curve
+      ctx.strokeStyle = "#007aff"; ctx.lineWidth = 2.4; ctx.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const t = i / 240, y = coreMath(t, { r, n }).discrete;
+        if (i === 0) ctx.moveTo(px(t), py(y)); else ctx.lineTo(px(t), py(y));
+      }
+      ctx.stroke();
+
+      ctx.font = "600 11px -apple-system, sans-serif";
+      ctx.fillStyle = "#34c759"; ctx.fillText("Continuous e^(rt)", pad + 10, pad + 12);
+      ctx.fillStyle = "#007aff"; ctx.fillText(`Discrete (n=${n})`, pad + 10, pad + 28);
+    }
+    nEl.addEventListener("input", draw); rEl.addEventListener("input", draw);
+    window.addEventListener("resize", resize);
+    resize();
+  </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Complex Plane Rotation — Math &amp; Science Lab</title>
+  <style>
+    :root {
+      --bg: #f2f3f7; --card: rgba(255,255,255,0.88); --subtle: #eef0f5;
+      --text: #1d1d1f; --muted: #6e6e73; --hairline: rgba(29,29,31,0.09);
+      --blue: #007aff; --indigo: #5856d6; --green: #34c759; --orange: #ff9500;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); padding: 14px; }
+    .lab { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1fr 270px; gap: 12px; }
+    .card { background: var(--card); border: 1px solid rgba(255,255,255,0.95); border-radius: 18px; padding: 14px; box-shadow: 0 8px 24px rgba(29,29,31,0.06), inset 0 0 0 0.5px var(--hairline); }
+    canvas { width: 100%; height: 400px; display: block; border-radius: 13px; background: #fff; border: 1px solid var(--hairline); }
+    h2 { margin: 0 0 2px; font-size: 16px; }
+    .sub { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .ctrl { background: var(--subtle); border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 650; color: var(--muted); }
+    .ctrl input[type=range] { width: 100%; margin-top: 4px; accent-color: var(--blue); }
+    .readout { background: #fff; border: 1px solid var(--hairline); border-radius: 12px; padding: 10px; font-family: var(--mono); font-size: 12px; line-height: 1.55; margin-bottom: 10px; }
+    .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    button { border: 1px solid var(--hairline); background: #fff; color: var(--text); padding: 6px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--subtle); }
+    button.primary { background: var(--indigo); color: #fff; border-color: transparent; }
+    @media (max-width: 720px) { .lab { grid-template-columns: 1fr; } canvas { height: 320px; } }
+  </style>
+</head>
+<body>
+  <div class="lab">
+    <div class="card">
+      <h2>Complex Plane Rotation</h2>
+      <p class="sub">Multiplying <strong>z₁</strong> (blue) × <strong>z₂</strong> (orange) = <strong>product</strong> (indigo): angles add, lengths multiply.</p>
+      <canvas id="canvas"></canvas>
+    </div>
+    <div class="card">
+      <div class="readout" id="readout"></div>
+      <div class="ctrl"><label>z₁ radius r₁ <span id="vr1">1.0</span></label><input id="r1" type="range" min="0" max="2" step="0.1" value="1" /></div>
+      <div class="ctrl"><label>z₁ angle θ₁ <span id="vt1">90°</span></label><input id="t1" type="range" min="0" max="360" step="5" value="90" /></div>
+      <div class="ctrl"><label>z₂ radius r₂ <span id="vr2">1.0</span></label><input id="r2" type="range" min="0" max="2" step="0.1" value="1" /></div>
+      <div class="ctrl"><label>z₂ angle θ₂ <span id="vt2">90°</span></label><input id="t2" type="range" min="0" max="360" step="5" value="90" /></div>
+      <div class="btns">
+        <button class="primary" onclick="multiplyByI()">× i (+90°)</button>
+        <button onclick="preset(1,90,1,90)">i² = -1</button>
+        <button onclick="preset(1.4,45,1,90)">Scale + Turn</button>
+        <button onclick="preset(1,0,1,180)">× (-1)</button>
+        <button onclick="preset(1,0,1,0)">Reset</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    // =========================================================================
+    // ISOLATED MATH KERNEL — Edit / own this function directly
+    // =========================================================================
+    function coreMath(z1, z2) {
+      // Algebraic multiplication: (a + bi)(c + di) = (ac - bd) + (ad + bc)i
+      return {
+        re: z1.re * z2.re - z1.im * z2.im,
+        im: z1.re * z2.im + z1.im * z2.re,
+      };
+    }
+
+    // =========================================================================
+    // SCAFFOLDING — Polar inputs, Argand plane rendering & presets
+    // =========================================================================
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const el = id => document.getElementById(id);
+    const S = 74;
+
+    function polarToRect(r, deg) {
+      const rad = deg * Math.PI / 180;
+      return { re: r * Math.cos(rad), im: r * Math.sin(rad) };
+    }
+    function preset(r1, t1, r2, t2) {
+      el("r1").value = r1; el("t1").value = t1; el("r2").value = r2; el("t2").value = t2; draw();
+    }
+    function multiplyByI() {
+      el("t1").value = (+el("t1").value + 90) % 360;
+      el("r2").value = 1; el("t2").value = 90;
+      draw();
+    }
+    function resize() {
+      const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+    }
+    function vec(re, im, color, label, w, h, width = 3) {
+      const cx = w / 2, cy = h / 2, tx = cx + re * S, ty = cy - im * S;
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.arc(tx, ty, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "700 12px -apple-system, sans-serif";
+      ctx.fillText(label, tx + 9, ty - 6);
+    }
+    function fmt(z) {
+      const sign = z.im >= 0 ? "+" : "−";
+      return `${z.re.toFixed(2)} ${sign} ${Math.abs(z.im).toFixed(2)}i`;
+    }
+    function draw() {
+      const rect = canvas.getBoundingClientRect(), w = rect.width, h = rect.height;
+      if (!w || !h) return;
+      const r1 = +el("r1").value, t1 = +el("t1").value, r2 = +el("r2").value, t2 = +el("t2").value;
+      el("vr1").textContent = r1.toFixed(1); el("vt1").textContent = t1 + "°";
+      el("vr2").textContent = r2.toFixed(1); el("vt2").textContent = t2 + "°";
+      const z1 = polarToRect(r1, t1), z2 = polarToRect(r2, t2);
+      const prod = coreMath(z1, z2);
+      const rp = Math.hypot(prod.re, prod.im);
+      const tp = ((Math.atan2(prod.im, prod.re) * 180 / Math.PI) + 360) % 360;
+
+      el("readout").innerHTML =
+        `<span style="color:#007aff">z₁</span> = ${fmt(z1)}<br>` +
+        `<span style="color:#ff9500">z₂</span> = ${fmt(z2)}<br>` +
+        `<strong style="color:#5856d6">z₁·z₂</strong> = ${fmt(prod)}<br>` +
+        `<span style="color:#6e6e73">|prod| = ${rp.toFixed(2)} · θ = ${tp.toFixed(0)}°</span>`;
+
+      ctx.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2;
+      ctx.strokeStyle = "rgba(29,29,31,0.08)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
+      ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(cx, cy, S, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#6e6e73"; ctx.font = "11px -apple-system, sans-serif";
+      ctx.fillText("Re", w - 22, cy - 8); ctx.fillText("Im", cx + 8, 16);
+
+      vec(z1.re, z1.im, "#007aff", "z₁", w, h, 2.5);
+      vec(z2.re, z2.im, "#ff9500", "z₂", w, h, 2.5);
+      vec(prod.re, prod.im, "#5856d6", "z₁·z₂", w, h, 3.5);
+    }
+    ["r1","t1","r2","t2"].forEach(id => el(id).addEventListener("input", draw));
+    window.addEventListener("resize", resize);
+    resize();
+  </script>
+</body>
+</html>
